@@ -1,0 +1,61 @@
+#!/bin/bash
+
+# A simple, fast and powerful tool to trim and convert videos into audio formats with ease.
+
+converter() {
+	filename="${1}"
+	prefix="${filename//.*/}"
+	suffix="${filename//*./}"
+	if [[ "${suffix}" != "mp3" ]]; then
+		mv "${filename}" "input.${suffix}"
+		cvlc "input.${suffix}" --nosout-video --no-repeat --sout "#transcode{acodec=mp3,ab=128,channels=2,samplerate=44100}:standard{access=file,dst=output.mp3}" vlc://quit
+		filesize=$(wc -c <output.mp3)
+		while [[ "${filesize}" == 0 ]]; do
+			cvlc "input.${suffix}" --nosout-video --no-repeat --sout "#transcode{acodec=mp3,ab=128,channels=2,samplerate=44100}:standard{access=file,dst=output.mp3}" vlc://quit
+			filesize=$(wc -c <output.mp3)
+		done
+		if [[ "${filesize}" -gt 0 ]]; then
+			rm "input.${suffix}"
+			mv output.mp3 "${prefix}.mp3"
+		fi
+	else
+		echo "mp3 is not allowed"
+	fi
+}
+
+trimmer() {
+	for ((i = 1; i <= $#; i++)); do
+		[ $i -eq 1 ]
+		FILENAME="${1}"
+		[ $i -eq 2 ]
+		START="${2}"
+		[ $i -eq 3 ]
+		STOP="${3}"
+	done
+
+	REGEX='[0-9][0-9]:[0-5][0-9]:[0-5][0-9]'
+
+	if [[ "$START" =~ $REGEX && "$STOP" =~ $REGEX ]]; then
+		ffmpeg -i "$FILENAME" -ss $START -to $STOP -c copy NEW"$FILENAME"
+		if [[ $? -eq 0 ]]; then
+			rm "$FILENAME" && mv NEW"$FILENAME" "$FILENAME"
+			clear
+			echo "Successfully done"
+		else
+			clear
+			echo "Invalid File"
+		fi
+	else
+		echo "Invalid argument. Please enter valid argument(filename hh:mm:ss hh:mm:ss)"
+	fi
+}
+
+command -v ffmpeg
+if [[ $? -eq 0 ]]; then
+	trimmer "${1}" "${2}" "${3}"
+else
+	sudo apt install ffmpeg
+	trimmer "${1}" "${2}" "${3}"
+fi
+
+converter "${1}"
